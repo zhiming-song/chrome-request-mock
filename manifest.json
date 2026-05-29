@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Response Mock Switcher",
+  "description": "Intercept page fetch and XMLHttpRequest calls, then replace matching responses with local mock data.",
+  "version": "1.0.0",
+  "permissions": ["storage", "system.display"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Response Mock Switcher"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-script.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["page-interceptor.js", "popup.html", "popup.css", "popup.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

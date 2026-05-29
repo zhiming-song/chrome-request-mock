@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Response Mock Switcher</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">API Mock</p>
+          <h1>Mock Switchboard</h1>
+        </div>
+        <div class="top-actions">
+          <button id="pinButton" class="icon-button pin-button" type="button" title="将面板钉在桌面最前" aria-label="钉住">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z"></path>
+              <line x1="12" y1="15" x2="12" y2="21"></line>
+            </svg>
+          </button>
+          <button id="listenButton" class="primary-button" type="button">开始</button>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="功能切换">
+        <button class="tab-button active" type="button" data-tab="monitor">请求监听</button>
+        <button class="tab-button" type="button" data-tab="rules">Mock 规则</button>
+      </nav>
+
+      <section id="monitorPanel" class="tab-panel active">
+        <div class="monitor-layout">
+          <section class="panel request-column">
+            <div class="panel-title">
+              <div>
+                <h2>请求</h2>
+                <p id="requestCount" class="hint">0 条</p>
+              </div>
+              <button id="clearRequestsButton" class="ghost-button" type="button">清空</button>
+            </div>
+
+            <div class="filters">
+              <input id="requestFilter" type="search" placeholder="过滤 URL">
+              <div class="grid-two">
+                <select id="methodFilter">
+                  <option value="ALL">全部方法</option>
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="PATCH">PATCH</option>
+                  <option value="DELETE">DELETE</option>
+                  <option value="OPTIONS">OPTIONS</option>
+                </select>
+                <input id="statusFilter" type="search" placeholder="状态码">
+              </div>
+            </div>
+
+            <div id="requestList" class="request-list"></div>
+          </section>
+
+          <section class="panel detail-column">
+            <div class="panel-title">
+              <div>
+                <h2 id="selectedTitle">选择一个请求</h2>
+                <p id="detailMeta" class="hint">点击左侧请求查看响应内容</p>
+              </div>
+              <button id="createMockFromRequestButton" class="primary-button" type="button" disabled>创建 mock</button>
+            </div>
+
+            <div class="detail-block">
+              <h3>响应 Headers</h3>
+              <pre id="detailHeaders" class="code-view">{}</pre>
+            </div>
+
+            <div class="detail-block grow">
+              <h3>响应体</h3>
+              <textarea id="detailBody" class="detail-body" spellcheck="false" readonly></textarea>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="rulesPanel" class="tab-panel">
+        <section class="panel">
+          <div class="panel-title">
+            <div>
+              <h2>规则</h2>
+              <p class="hint">命中后直接返回修改后的响应体</p>
+            </div>
+            <div class="top-actions">
+              <label class="switch" title="Mock 总开关">
+                <input id="enabledToggle" type="checkbox" checked>
+                <span></span>
+              </label>
+              <button id="sampleButton" class="ghost-button" type="button">填入示例</button>
+            </div>
+          </div>
+          <div id="ruleList" class="rule-list"></div>
+        </section>
+
+        <form id="ruleForm" class="panel form-panel">
+          <input id="ruleId" type="hidden">
+
+          <label>
+            <span>名称</span>
+            <input id="ruleName" type="text" placeholder="用户信息 mock">
+          </label>
+
+          <div class="grid-two">
+            <label>
+              <span>方法</span>
+              <select id="ruleMethod">
+                <option value="ALL">ALL</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+                <option value="OPTIONS">OPTIONS</option>
+              </select>
+            </label>
+            <label>
+              <span>状态码</span>
+              <input id="ruleStatus" type="number" min="100" max="599" value="200">
+            </label>
+          </div>
+
+          <label>
+            <span>URL 匹配</span>
+            <input id="ruleUrlPattern" type="text" placeholder="*://api.example.com/user/info*" required>
+          </label>
+
+          <label>
+            <span>延迟毫秒</span>
+            <input id="ruleDelay" type="number" min="0" value="0">
+          </label>
+
+          <div class="curl-bar">
+            <label>
+              <span>粘贴 cURL 命令自动获取响应体</span>
+              <textarea id="curlInput" class="curl-editor" rows="4" spellcheck="false" placeholder="curl 'https://api.example.com/user' \&#10;  -H 'token: xxxx' \&#10;  --data-raw '{&quot;id&quot;:1}'"></textarea>
+            </label>
+            <button id="fetchButton" class="ghost-button fetch-btn" type="button">解析并发请求</button>
+          </div>
+
+          <label>
+            <span>响应体</span>
+            <textarea id="ruleBody" class="body-editor" rows="10" spellcheck="false" required></textarea>
+          </label>
+
+          <div class="actions">
+            <button id="resetButton" class="ghost-button" type="button">清空</button>
+            <button class="primary-button" type="submit">保存规则</button>
+          </div>
+        </form>
+      </section>
+
+      <p id="statusText" class="status" aria-live="polite"></p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
