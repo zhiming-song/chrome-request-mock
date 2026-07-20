@@ -1,6 +1,7 @@
 const STORAGE_KEYS = {
   listening: "mockSwitcherListening",
   enabled: "mockSwitcherEnabled",
+  mode: "mockSwitcherMode",
   rules: "mockSwitcherRules",
   requests: "mockSwitcherRequests"
 };
@@ -59,6 +60,7 @@ const elements = {
   detailBody: document.querySelector("#detailBody"),
   createMockFromRequestButton: document.querySelector("#createMockFromRequestButton"),
   enabledToggle: document.querySelector("#enabledToggle"),
+  mockMode: document.querySelector("#mockMode"),
   curlInput: document.querySelector("#curlInput"),
   fetchButton: document.querySelector("#fetchButton"),
   ruleList: document.querySelector("#ruleList"),
@@ -263,6 +265,7 @@ function normalizeRuleFromForm() {
 function saveRuleState() {
   return chrome.storage.local.set({
     [STORAGE_KEYS.enabled]: elements.enabledToggle.checked,
+    [STORAGE_KEYS.mode]: elements.mockMode.value,
     [STORAGE_KEYS.rules]: rules
   });
 }
@@ -423,12 +426,14 @@ async function loadState() {
   const state = await chrome.storage.local.get({
     [STORAGE_KEYS.listening]: false,
     [STORAGE_KEYS.enabled]: true,
+    [STORAGE_KEYS.mode]: "direct",
     [STORAGE_KEYS.rules]: [],
     [STORAGE_KEYS.requests]: []
   });
 
   listening = Boolean(state[STORAGE_KEYS.listening]);
   elements.enabledToggle.checked = Boolean(state[STORAGE_KEYS.enabled]);
+  elements.mockMode.value = state[STORAGE_KEYS.mode] === "passthrough" ? "passthrough" : "direct";
   rules = Array.isArray(state[STORAGE_KEYS.rules]) ? state[STORAGE_KEYS.rules] : [];
   requests = Array.isArray(state[STORAGE_KEYS.requests]) ? state[STORAGE_KEYS.requests] : [];
   updateListenButton();
@@ -493,6 +498,11 @@ elements.createMockFromRequestButton.addEventListener("click", () => {
 elements.enabledToggle.addEventListener("change", async () => {
   await saveRuleState();
   setStatus(elements.enabledToggle.checked ? "mock 已开启" : "mock 已关闭");
+});
+
+elements.mockMode.addEventListener("change", async () => {
+  await saveRuleState();
+  setStatus(elements.mockMode.value === "passthrough" ? "已切换为真实请求后替换" : "已切换为直接模拟");
 });
 
 elements.ruleForm.addEventListener("submit", async (event) => {
@@ -639,6 +649,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
   if (changes[STORAGE_KEYS.enabled]) {
     elements.enabledToggle.checked = Boolean(changes[STORAGE_KEYS.enabled].newValue);
+  }
+
+  if (changes[STORAGE_KEYS.mode]) {
+    elements.mockMode.value = changes[STORAGE_KEYS.mode].newValue === "passthrough" ? "passthrough" : "direct";
   }
 
   if (changes[STORAGE_KEYS.requests]) {

@@ -12,10 +12,14 @@
   const NativeXMLHttpRequest = global.XMLHttpRequest;
   const nativeOpen = NativeXMLHttpRequest?.prototype.open;
   const nativeSend = NativeXMLHttpRequest?.prototype.send;
+  const nativeXhrStatusGetter = NativeXMLHttpRequest
+    ? Object.getOwnPropertyDescriptor(NativeXMLHttpRequest.prototype, "status")?.get
+    : null;
 
   let mockState = {
     listening: false,
     enabled: true,
+    mode: "direct",
     rules: []
   };
 
@@ -216,6 +220,7 @@
       });
     }
 
+    const realResponse = mockState.mode === "passthrough" ? await nativeFetch(input, init) : null;
     const delay = Math.max(0, Number(rule.delay || 0));
 
     if (delay > 0) {
@@ -240,11 +245,22 @@
       responseBody: body
     });
 
-    return new NativeResponse(body, {
+    const mockedResponse = new NativeResponse(body, {
       status,
       statusText,
       headers
     });
+
+    if (realResponse) {
+      ["url", "redirected", "type"].forEach((property) => {
+        Object.defineProperty(mockedResponse, property, {
+          configurable: true,
+          get: () => realResponse[property]
+        });
+      });
+    }
+
+    return mockedResponse;
   }
 
   function defineMockProperty(xhr, property, getter) {
@@ -267,6 +283,24 @@
     return Object.entries(headers)
       .map(([name, value]) => `${name}: ${value}`)
       .join("\r\n");
+  }
+
+  /**
+   * 判断 XHR 是否已收到真实服务端响应，避免网络失败时错误返回 Mock。
+   *
+   * @param xhr 当前 XMLHttpRequest 实例。
+   * @return 已收到真实响应时返回 true。
+   */
+  function hasRealXhrResponse(xhr) {
+    if (!nativeXhrStatusGetter || xhr.readyState < 2) {
+      return false;
+    }
+
+    try {
+      return nativeXhrStatusGetter.call(xhr) > 0;
+    } catch (_) {
+      return false;
+    }
   }
 
   function installXhrMock() {
@@ -317,6 +351,53 @@
         });
 
         return nativeSend.call(this, body);
+      }
+
+      if (mockState.mode === "passthrough") {
+        const xhr = this;
+        const headers = normalizeHeaders(rule.headers);
+        const responseText = createBody(rule);
+        const parsedJson = safeJsonParse(responseText, null);
+        const status = Number(rule.status || 200);
+        const statusText = rule.statusText || "OK";
+
+        defineMockProperty(xhr, "status", () => (hasRealXhrResponse(xhr) ? status : 0));
+        defineMockProperty(xhr, "statusText", () => (hasRealXhrResponse(xhr) ? statusText : ""));
+        defineMockProperty(xhr, "responseText", () => (
+          hasRealXhrResponse(xhr) && xhr.readyState >= 3 ? responseText : ""
+        ));
+        defineMockProperty(xhr, "response", () => {
+          if (!hasRealXhrResponse(xhr) || xhr.readyState < 3) {
+            return null;
+          }
+
+          return xhr.responseType === "json" ? parsedJson : responseText;
+        });
+
+        xhr.getAllResponseHeaders = () => (hasRealXhrResponse(xhr) ? makeHeaderText(headers) : "");
+        xhr.getResponseHeader = (name) => (
+          hasRealXhrResponse(xhr) ? headers[String(name || "").toLowerCase()] || null : null
+        );
+        xhr.addEventListener("loadend", () => {
+          if (!hasRealXhrResponse(xhr)) {
+            return;
+          }
+
+          postRequestLog({
+            type: "xhr",
+            method: normalizeMethod(request.method),
+            url: toAbsoluteUrl(xhr.responseURL || request.url),
+            status,
+            statusText,
+            duration: Math.round(performance.now() - startedAt),
+            mocked: true,
+            ruleName: rule.name || rule.urlPattern,
+            responseHeaders: headers,
+            responseBody: responseText
+          });
+        });
+
+        return nativeSend.call(xhr, body);
       }
 
       const xhr = this;
@@ -387,6 +468,7 @@
       mockState = {
         listening: Boolean(event.data.payload?.listening),
         enabled: Boolean(event.data.payload?.enabled),
+        mode: event.data.payload?.mode === "passthrough" ? "passthrough" : "direct",
         rules: Array.isArray(event.data.payload?.rules) ? event.data.payload.rules : []
       };
     }

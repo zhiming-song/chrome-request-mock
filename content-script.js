@@ -2,6 +2,7 @@ const MESSAGE_SOURCE = "response-mock-switcher";
 const STORAGE_KEYS = {
   listening: "mockSwitcherListening",
   enabled: "mockSwitcherEnabled",
+  mode: "mockSwitcherMode",
   rules: "mockSwitcherRules"
 };
 
@@ -56,6 +57,7 @@ function sendStateToPage() {
     {
       [STORAGE_KEYS.listening]: false,
       [STORAGE_KEYS.enabled]: true,
+      [STORAGE_KEYS.mode]: "direct",
       [STORAGE_KEYS.rules]: []
     },
     (state) => {
@@ -66,6 +68,7 @@ function sendStateToPage() {
           payload: {
             listening: Boolean(state[STORAGE_KEYS.listening]),
             enabled: Boolean(state[STORAGE_KEYS.enabled]),
+            mode: state[STORAGE_KEYS.mode] === "passthrough" ? "passthrough" : "direct",
             rules: normalizeRules(state[STORAGE_KEYS.rules])
           }
         },
@@ -101,7 +104,12 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     return;
   }
 
-  if (changes[STORAGE_KEYS.listening] || changes[STORAGE_KEYS.enabled] || changes[STORAGE_KEYS.rules]) {
+  if (
+    changes[STORAGE_KEYS.listening]
+    || changes[STORAGE_KEYS.enabled]
+    || changes[STORAGE_KEYS.mode]
+    || changes[STORAGE_KEYS.rules]
+  ) {
     sendStateToPage();
   }
 });

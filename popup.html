@@ -86,9 +86,16 @@
           <div class="panel-title">
             <div>
               <h2>规则</h2>
-              <p class="hint">命中后直接返回修改后的响应体</p>
+              <p class="hint">可直接模拟，或在真实请求完成后替换响应体</p>
             </div>
             <div class="top-actions">
+              <label class="mode-field">
+                <span>Mock 模式</span>
+                <select id="mockMode">
+                  <option value="direct">直接模拟</option>
+                  <option value="passthrough">真实请求后替换</option>
+                </select>
+              </label>
               <label class="switch" title="Mock 总开关">
                 <input id="enabledToggle" type="checkbox" checked>
                 <span></span>
